@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>在他回到教室以前｜第十五章案例遊戲</title>
+<meta name="claude:search" content="一個手機上玩的輔導課案例推演小遊戲。玩家扮演國中導師，在俯視的校園小地圖上點選走到五個地點，各做一個決定，之後看到課本裡的實際做法與相關理論頁碼。整體做成一份個案卷宗：米色紙張、深綠與磚紅的孔版印刷風格，有顆粒質感的像素感校園與小人物，類似選擇式敘事或小型 RPG。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE  溫和、安靜，像老師翻開一份個案卷宗
+   IDEA   整個遊戲是一份「個案卷宗」：封面是卷宗夾，每一幕是一頁紀錄，結局是蓋了章的卷宗
+   PICTURE 俯視的校園小地圖，孔版印刷顆粒、小人物會走路，他在故事進展中出現在諮商室、再回到座位
+   COLOUR 跟 Canva 簡報同一組：米色紙、深綠、磚紅
+   TYPE   Noto Sans TC 900 標題，400/700 內文 */
+:root{
+  --paper:#e8e1d1; --paper2:#f4efe3; --card:#fffaf0; --ink:#26332d; --green:#365c50; --deep:#2b4a40; --green2:#647e71;
+  --red:#b9503b; --red2:#d98a74; --line:#d3c8b0; --sand:#d8c7a4;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font-family:var(--font);overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:var(--paper)}
+.grain::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .15 0 0 0 0 .2 0 0 0 0 .18 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+body.oncover .prog{visibility:hidden}
+header{position:relative;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;gap:10px;background:var(--paper);border-bottom:2px solid var(--green)}
+header .tag{font-size:12px;color:var(--red);font-weight:700}
+header .goal{font-size:16px;font-weight:900;color:var(--green);line-height:1.2}
+.prog{display:flex;gap:6px}
+.prog i{width:22px;height:22px;border-radius:50%;border:2px solid var(--green2);display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700;color:var(--green2);background:var(--card)}
+.prog i.done{background:var(--green);border-color:var(--green);color:var(--card)}
+.prog i.now{border-color:var(--red);color:var(--card);background:var(--red);box-shadow:0 0 0 3px rgba(185,80,59,.22)}
+#stage{flex:1;position:relative;min-height:0;background:#93a785}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;text-align:center;font-size:13px;font-weight:700;color:var(--card);background:rgba(43,74,64,.88);padding:6px 14px;border-radius:999px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
+#hint:empty{opacity:0}
+/* ===== 卷宗頁（對話卡） ===== */
+#sheet{position:absolute;left:8px;right:8px;bottom:0;max-height:90%;overflow-y:auto;background:var(--card);
+  border-radius:4px 4px 0 0;padding:26px 20px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 -10px 30px rgba(20,35,30,.35);-webkit-overflow-scrolling:touch;
+  background-image:linear-gradient(90deg,transparent 13px,rgba(185,80,59,.28) 13px,rgba(185,80,59,.28) 14px,transparent 14px)}
+#sheet.open{transform:none}
+#scrim{position:absolute;inset:0;background:rgba(30,45,40,.35);opacity:0;pointer-events:none;transition:opacity .3s}
+#scrim.on{opacity:1}
+.clip{position:absolute;right:22px;top:-6px;width:18px;height:46px;border:3px solid #8b9690;border-radius:10px;border-bottom-color:transparent}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.emb{flex:none;width:52px;height:52px;border-radius:50%;background:var(--paper);display:grid;place-items:center;border:2px solid var(--green)}
+.emb svg{width:34px;height:34px}
+.kicker{display:inline-block;font-size:12px;font-weight:700;color:var(--card);background:var(--red);padding:2px 9px;border-radius:2px;margin-bottom:5px}
+.place{font-size:12px;color:var(--green2);font-weight:700;margin-left:6px}
+h2{margin:0;font-size:25px;line-height:1.2;color:var(--green);font-weight:900;text-wrap:balance}
+p{margin:0 0 10px;font-size:16px;line-height:1.75}
+.card{background:var(--paper2);border:1px solid var(--line);border-radius:3px;padding:12px 14px;margin:4px 0 12px;position:relative}
+.card h3{margin:0 0 8px;font-size:13px;font-weight:900;color:var(--green);display:flex;align-items:center;gap:6px}
+.card h3::before{content:"";width:8px;height:8px;background:var(--green);border-radius:1px}
+.card.case{background:#fbeee6;border-color:var(--red2)} .card.case h3{color:var(--red)} .card.case h3::before{background:var(--red)}
+.card p{font-size:15px;margin:0 0 7px;line-height:1.7}
+.card ul{margin:0;padding:0;list-style:none}
+.card li{font-size:15px;line-height:1.6;padding:5px 0 5px 16px;border-bottom:1px dashed var(--line);position:relative}
+.card li:last-child{border:0}
+.card li::before{content:"";position:absolute;left:2px;top:13px;width:6px;height:6px;border-radius:50%;background:var(--red)}
+.src{font-size:12px;color:var(--green2);margin-top:6px;font-weight:700}
+.say{display:flex;gap:10px;align-items:flex-start;margin:6px 0 14px}
+.say .av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--green);color:var(--card);display:grid;place-items:center;font-weight:900;font-size:15px}
+.say .bub{background:var(--paper2);border:1.5px solid var(--green);border-radius:4px 14px 14px 14px;padding:8px 12px;font-size:16px;line-height:1.6}
+.say .bub b{display:block;font-size:12px;color:var(--green2)}
+.q{font-weight:900;font-size:18px;margin:16px 0 10px;color:var(--ink)}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:inherit;font-size:16px;line-height:1.55;color:var(--ink);background:var(--card);
+  border:2px solid var(--green);border-radius:6px;padding:12px 12px;margin:0 0 11px;cursor:pointer;box-shadow:3px 3px 0 var(--green);transition:transform .08s,box-shadow .08s}
+.opt .k{flex:none;width:28px;height:28px;border-radius:50%;background:var(--green);color:var(--card);display:grid;place-items:center;font-weight:900;font-size:14px;margin-top:-1px}
+.opt:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--green)}
+.opt:focus-visible,.btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mine{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
+.chip{flex:none;border:2px solid var(--red);color:var(--red);font-weight:900;font-size:14px;padding:2px 9px;transform:rotate(-3deg);border-radius:2px}
+.mine .t{font-size:14px;color:var(--green2);font-weight:700}
+details{margin:0 0 12px;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+summary{font-size:14px;font-weight:700;color:var(--green);cursor:pointer;padding:10px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"＋";float:right}
+details[open] summary::after{content:"－"}
+.alt{font-size:14px;line-height:1.65;margin:0 0 10px;padding-left:10px;border-left:3px solid var(--line)}
+.btn{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;font:inherit;font-size:17px;font-weight:900;color:var(--card);background:var(--red);border:0;border-radius:6px;padding:14px;margin-top:10px;cursor:pointer;box-shadow:3px 3px 0 var(--deep)}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+.btn.g{background:var(--green)}
+small.note{display:block;font-size:12.5px;color:var(--green2);line-height:1.65;margin-top:10px}
+/* 結局 */
+.stamp{position:absolute;right:58px;top:26px;border:3px solid var(--red);color:var(--red);font-weight:900;font-size:18px;padding:2px 10px;transform:rotate(8deg);letter-spacing:.2em;opacity:.85}
+.file{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;border:1px solid var(--line);background:var(--paper2);padding:10px 12px;margin-bottom:8px;border-radius:3px}
+.file .k{width:26px;height:26px;border-radius:50%;background:var(--green);color:var(--card);display:grid;place-items:center;font-weight:900;font-size:13px}
+.file .n{font-size:12px;color:var(--red);font-weight:700} .file .t{font-size:15px;line-height:1.55;margin-top:2px}
+/* ===== 封面：卷宗夾 ===== */
+#cover{position:absolute;inset:0;z-index:5;overflow-y:auto;background:var(--deep);padding:calc(22px + env(safe-area-inset-top)) 16px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center}
+.folder{position:relative;background:var(--paper);border-radius:0 6px 6px 6px;padding:22px 20px 20px;margin-top:26px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.folder .ftab{position:absolute;left:0;top:-26px;height:27px;padding:5px 16px 0;background:var(--paper);border-radius:6px 6px 0 0;font-size:12px;font-weight:900;color:var(--green)}
+.folder .stamp{top:16px;right:16px;font-size:15px}
+.folder .k2{font-size:12px;font-weight:700;color:var(--red)}
+.folder h1{font-size:clamp(34px,10vw,46px);line-height:1.08;margin:6px 0 14px;color:var(--green);font-weight:900;letter-spacing:-.01em}
+.photo{position:relative;margin:0 0 14px;border:6px solid var(--card);box-shadow:2px 3px 0 rgba(0,0,0,.12);transform:rotate(-1.2deg);background:var(--green)}
+.photo svg{display:block;width:100%;height:auto}
+.form{border-top:2px solid var(--green);margin:0 0 14px}
+.form div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;font-size:14px;line-height:1.5;padding:7px 0;border-bottom:1px solid var(--line)}
+.form b{color:var(--green2);font-weight:700}
+.folder p{font-size:15px;line-height:1.7}
+@media (prefers-reduced-motion:reduce){#sheet,.opt,#scrim{transition:none}}
+</style>
+</head>
+<body class="oncover">
+<div id="app">
+  <header>
+    <div><div class="tag">第十五章　案例遊戲</div><div class="goal" id="goal">在他回到教室以前</div></div>
+    <div class="prog" id="prog"></div>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint">點地圖走過去，或用方向鍵</div>
+    <div id="scrim"></div>
+    <div id="sheet" class="grain"></div>
+    <div id="cover">
+      <div class="folder grain">
+        <div class="ftab">個案卷宗　No.15</div>
+        <span class="stamp">保密</span>
+        <div class="k2">輔導原理與實務　第十五章</div>
+        <h1>在他回到<br>教室以前</h1>
+        <div class="photo">
+          <svg viewBox="0 0 320 170" aria-hidden="true">
+            <rect width="320" height="170" fill="#365c50"/>
+            <rect y="118" width="320" height="52" fill="#2b4a40"/>
+            <rect x="28" y="24" width="120" height="66" fill="#2b4a40" stroke="#c9b48c" stroke-width="5"/>
+            <path d="M42 46h50M42 60h76M42 74h34" stroke="#e8e1d1" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+            <rect x="196" y="20" width="84" height="104" fill="#1f362f"/>
+            <polygon points="208,20 280,20 280,124 208,124" fill="#f2d9a8"/>
+            <polygon points="196,20 214,28 214,124 196,124" fill="#b9503b"/>
+            <polygon points="208,124 280,124 320,170 150,170" fill="#f2d9a8" opacity=".45"/>
+            <rect x="86" y="104" width="78" height="12" rx="2" fill="#d8c7a4"/>
+            <rect x="92" y="116" width="6" height="30" fill="#a8936b"/><rect x="152" y="116" width="6" height="30" fill="#a8936b"/>
+            <rect x="104" y="124" width="42" height="9" rx="2" fill="#b9503b"/>
+            <rect x="106" y="133" width="5" height="22" fill="#8f3e2e"/><rect x="139" y="133" width="5" height="22" fill="#8f3e2e"/>
+            <rect x="110" y="94" width="34" height="30" rx="3" fill="#b9503b"/>
+          </svg>
+        </div>
+        <div class="form">
+          <div><b>學生</b><span>國中二年級，在家快一年沒來學校</span></div>
+          <div><b>下學期</b><span>會被編進你的班</span></div>
+          <div><b>你的身分</b><span>他的新導師</span></div>
+        </div>
+        <p>在校園裡走五個地方，做五個決定。沒有分數，也沒有標準答案。</p>
+        <button class="btn" id="start">翻開卷宗，開始</button>
+        <small class="note">案例取自課本第十五章（池旭臺等，2011，課本 p.458–461）。這個遊戲不收集任何資料，選擇只留在你的手機畫面上。</small>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ===== 地圖 =====
+  # 牆　. 走廊　數字 = 第幾幕的門　c/g/m/s 房間（只看不走） */
+const MAP = [
+"#########",
+"#ccc#ggg#",
+"#ccc#ggg#",
+"#c1c#g2g#",
+"#.......#",
+"#.......#",
+"#sss.mmm#",
+"#sss.mmm#",
+"#s4s.m3m#",
+"#.......#",
+"#.......#",
+"###...###",
+"###.5.###",
+"#########"];
+const ROOMS = {c:{name:"你的班"},g:{name:"輔導室"},m:{name:"會議室"},s:{name:"諮商室"}};
+const DOORS = {"1":"c","2":"g","3":"m","4":"s","5":"gate"};
+const START = {x:4,y:11};
+const PLANTS = [[1,4],[7,4],[1,10],[7,10]];
+const OUTSIDE_Y = 12;
+
+/* ===== 五幕 ===== */
+const ACTS = [
+{
+  place:"你的班", title:"第一筆紀錄", kicker:"第一幕　觀察",
+  scene:[
+    "開學前，輔導室請你替他寫一段紀錄，放進他的個案資料。",
+    "你手上有：前一位導師的描述、出缺席紀錄，還有家長說的話。"
+  ],
+  facts:["國小每年都是班上前三名","八年級第一次段考，理化考不好","開始沉迷線上遊戲，和導師起衝突後就沒有再到校","精神科醫師到家出診那天，他用衣櫃擋住房門"],
+  factsSrc:"課本 p.458–459",
+  q:"你會寫下哪一句？",
+  opts:[
+    {k:"A", t:"「學生懶惰、不受教、愛玩線上遊戲。」",
+     r:"這句全是判斷。讀的人看不出他發生了什麼事，也很難從這裡開始幫他。"},
+    {k:"B", t:"「八年級第一次段考理化退步後，開始偶爾沒到校；和導師發生言語衝突後，就沒有再來學校。」",
+     r:"只寫看得到、查得到的事。為什麼會這樣，留給之後去了解。"},
+    {k:"C", t:"「國小成績優異，八年級退步，疑似因沉迷遊戲而拒學。」",
+     r:"前半是事實，「疑似因沉迷遊戲而拒學」是推論。推論可以寫，但要標出來，之後再去查證。"}
+  ],
+  book:[
+    "個案研究的六個步驟：選定個案、確定問題行為、蒐集資料、診斷與分析、處理與輔導、追蹤輔導。",
+    "蒐集資料的方法有晤談、訪視、調查、測驗、觀察和作品分析。先把看到的寫清楚，才輪得到診斷與分析。"
+  ],
+  bookSrc:"陳李綢，2005　課本 p.448–449",
+  link:"對回第二節：個案研究",
+  note:"「觀察還是推論」這題是我們依課本設計的練習。"
+},
+{
+  place:"輔導室", title:"你去找輔導老師", kicker:"第二幕　諮詢",
+  scene:[
+    "想到他要來，你有點不安：上一位導師就是跟他起了衝突，他才不來學校的。",
+    "你走進輔導室。"
+  ],
+  say:{who:"輔導老師", t:"「你最擔心的是什麼？」"},
+  q:"你會怎麼回答？（選最像你的那一句）",
+  opts:[
+    {k:"A", t:"「我不知道他為什麼會變成這樣。」", tag:"缺乏知識",
+     r:"你缺的是知識。輔導老師可以先和你一起看他的資料，了解他的狀況。"},
+    {k:"B", t:"「我知道要關心他，但不知道怎麼開口。」", tag:"缺乏技巧",
+     r:"你缺的是技巧。輔導老師可以和你一起想第一句話怎麼說、在哪裡說。"},
+    {k:"C", t:"「我怕我一講錯話，他就又不來了。」", tag:"缺乏自信",
+     r:"你缺的是自信。輔導老師可以陪你一起準備，讓你知道哪些做法是有用的。"},
+    {k:"D", t:"「聽到他在學校玩遊戲，我就忍不住生氣。」", tag:"缺乏客觀性",
+     r:"你缺的是客觀性。這時候輔導老師的角色，是幫你從旁邊看清楚他。"}
+  ],
+  book:[
+    "開普蘭（Caplan，1970）認為，老師處理不好個案，可能是缺了四樣：知識、技巧、自信、客觀性。缺的不同，諮詢員給的協助就不同。這屬於「以求詢者為中心的個案諮詢」。",
+    "在這裡，你是求詢者，輔導老師是諮詢者，他是當事人。輔導老師主要是透過你，間接幫到他。",
+    "諮詢的特徵之一是「求詢者擁有完全的自主性」：輔導老師提建議，最後怎麼做由你決定。"
+  ],
+  bookSrc:"課本 p.439、p.441–444",
+  link:"對回第一節：諮詢",
+  note:"四句話都合理，沒有選錯的問題。"
+},
+{
+  place:"會議室", title:"個案會議", kicker:"第三幕　個案會議",
+  scene:[
+    "輔導室為他開了個案會議。校長、主任、輔導老師、家長和你都在。",
+    "討論輔導策略的時候，有人提議："
+  ],
+  say:{who:"一位與會的老師", t:"「乾脆在班上說明他的狀況，請全班同學多包容他。」"},
+  q:"你會怎麼回應？",
+  opts:[
+    {k:"A", t:"同意。讓全班知道，大家比較會幫他。",
+     r:"出發點是好的，但這等於把他的狀況告訴所有人。他回來的第一天，全班都已經知道他的事。"},
+    {k:"B", t:"不在全班面前說明。先和輔導室、家長、他本人討論，要讓哪些同學知道多少。",
+     r:"顧到保密，也沒有放棄同學的力量。只是要多花時間和他本人談。"},
+    {k:"C", t:"先不表態，會後再私下說。",
+     r:"個案會議就是要大家把意見講出來、形成共識的地方。有疑慮，可以在策略討論時提出。"}
+  ],
+  book:[
+    "個案會議的程序：主席報告、個案報告、輔導策略討論、專家意見與評論、主席結論。",
+    "要注意保密：書面資料不出現案主全名，會議結束回收資料並銷毀；涉及通報或法律規定時，與會人員簽署保密同意書。諮詢關係本身也是保密的。"
+  ],
+  bookSrc:"課本 p.441–442、p.449–450",
+  caseTxt:"課本的案例裡，新導師沒有對全班說明，而是安排了幾位「小天使」同學，邀他、陪他到操場上體育課。",
+  caseSrc:"課本 p.460",
+  link:"對回第二節：個案會議",
+  note:"課本的案例沒有寫到開個案會議，這一幕是我們依第二節設計的情境。B 是我們整理的一種做法，不是課本寫的。"
+},
+{
+  place:"諮商室", title:"他回來了，但不進教室", kicker:"第四幕　復學",
+  scene:[
+    "他復學了，被編進你的班，但不肯進教室。",
+    "現在他每天待在諮商室，媽媽每天接送。第一週問他這週的目標、每天的計畫，他都說不知道。"
+  ],
+  q:"身為他的導師，你想怎麼做？",
+  opts:[
+    {k:"A", t:"把各科補救課排滿，請輔導老師盯著他做完。",
+     r:"看起來很積極，但計畫是別人替他排的。課本也提到，媽媽投入太深，讓他少了自己安排的能力。"},
+    {k:"B", t:"直接去諮商室，告訴他：班上同學在等你回來。",
+     r:"出於好意，但他和上一位導師的衝突才過不久，一句「大家在等你」也可能變成壓力。"},
+    {k:"C", t:"先和輔導老師私下討論，找一個不給他壓力的方法接近他。",
+     r:"先找輔導老師一起想，就是第二幕說的諮詢。接下來做的人還是你。"}
+  ],
+  caseTxt:[
+    "輔導老師沒有替他安排每天的生活，但每天和他討論計畫。後來他說：「很無聊，諮商室的書都被我看完了。」課本把這叫「閒置個案策略」。",
+    "新導師和輔導老師私下想好方法：假裝剛好經過，順道進來；把各科考卷蒐集好，暗中放在他座位附近；安排小天使陪他去上體育課。",
+    "之後他從沒壓力的課開始，一堂一堂加。最難的是理化，後來他也願意上理化課，完全回到班上。"
+  ],
+  caseSrc:"課本 p.458、p.460–461",
+  book:["過程諮詢：諮詢員不扮專家，每一步和老師一起做。如果老師只接受專家的建議，下次遇到類似的事，可能還是不知道怎麼辦。"],
+  bookSrc:"課本 p.444",
+  link:"對回第一節：過程諮詢",
+  note:""
+},
+{
+  place:"校門口", title:"幾年後", kicker:"第五幕　追蹤",
+  scene:[
+    "幾年後，你在校門口遇到以前的同事。她說：他上了高中，成績名列前茅，還拿了獎學金。",
+    "可是他週末還在玩三國志。"
+  ],
+  q:"你覺得還需要再介入嗎？",
+  opts:[
+    {k:"A", t:"要。還在玩，就代表還沒戒掉。",
+     r:"這是以「有沒有在玩」來判斷。可是只看玩不玩，看不到遊戲對他的生活有沒有影響。"},
+    {k:"B", t:"先看遊戲有沒有擠掉其他生活：課業、人際、作息。",
+     r:"判斷看的是影響，不是有沒有在玩。這也和下面的補充資料一致。"},
+    {k:"C", t:"不用了。他已經畢業，不是我的學生了。",
+     r:"他不再是你的學生了。不過個案研究的最後一步是「追蹤輔導」：看改善能不能維持。"}
+  ],
+  caseTxt:[
+    "高一升高二，他遇到一個選擇：參加老師的研究計畫，可以甄試上臺科大，但要住校、沒時間玩三國志；不參加，就要自己拚學測。輔導老師沒有替他選，而是和他討論三國志對他的意義，並且說不管怎麼選都支持他。",
+    "後來他高中三年名列前茅、拿獎學金，和師長同學都處得不錯。他還在玩三國志，還在看職棒、支持兄弟象，最後考上中部一所國立科技大學。課本說，他在長期的輔導下，擺脫了網路成癮。"
+  ],
+  caseSrc:"課本 p.461",
+  book:["補充（課本外）：世界衛生組織的國際疾病分類第 11 版（2019 年通過、2022 年生效）判斷遊戲障礙，看的是控制力受損、遊戲優先於其他生活、明知有害仍持續，而且明顯影響生活，通常約 12 個月。不是看一天玩幾個小時。"],
+  bookSrc:"WHO ICD-11（6C51）",
+  link:"對回第三節：網路成癮",
+  note:"你覺得他要做到什麼，才算輔導成功？"
+}];
+
+
+/* ===== 狀態 ===== */
+const S = {act:0, picks:[], px:START.x, py:START.y, fx:START.x, fy:START.y, dir:"up", path:[], busy:false, ended:false, target:null};
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const sheet = document.getElementById("sheet"), scrim=document.getElementById("scrim");
+let T=32, OX=0, OY=0, W=0, H=0;
+const FF = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+const C = {ink:"#26332d",green:"#365c50",deep:"#2b4a40",wall:"#2f5247",face:"#4a6d60",faceHi:"#6a8b7d",red:"#b9503b",red2:"#d98a74",
+  paper:"#efe7d5",grout:"#e0d5bd",wood:"#d8c39b",woodLine:"#c6ae84",carpet:"#c6d2c1",carpetDot:"#b5c3b0",sand:"#c9b48c",sandDk:"#a8936b",
+  skin:"#f1d9bd",grass:"#93a785",grassDk:"#7f9572",cream:"#f4efe3"};
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function cell(x,y){return (MAP[y]||"")[x]||"#"}
+function walkable(x,y){
+  const c=cell(x,y);
+  if(c==="#") return false;
+  if(PLANTS.some(([a,b])=>a===x&&b===y)) return false;
+  if(/[1-5]/.test(c)) return Number(c)<=S.act+1;
+  if(ROOMS[c]) return false;
+  return true;
+}
+function doorPos(n){for(let y=0;y<MAP.length;y++){const x=MAP[y].indexOf(String(n)); if(x>=0) return {x,y};} return null;}
+const BOX={};
+for(const k in ROOMS){let x0=99,y0=99,x1=0,y1=0;MAP.forEach((r,y)=>[...r].forEach((c,x)=>{if(c===k||DOORS[c]===k){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}}));BOX[k]={x0,y0,x1,y1};}
+function roomOf(x,y){const c=cell(x,y); if(ROOMS[c]) return c; if(DOORS[c]&&DOORS[c]!=="gate") return DOORS[c]; return null;}
+
+/* 顆粒 */
+const grainC=document.createElement("canvas"); grainC.width=grainC.height=128;
+{const g=grainC.getContext("2d"), d=g.createImageData(128,128); for(let i=0;i<d.data.length;i+=4){const v=Math.random()<.5?0:255; d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=Math.random()*28;} g.putImageData(d,0,0);}
+let grainP=null;
+
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio||1, 3);
+  W=r.width; H=r.height;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cols=MAP[0].length, rows=MAP.length;
+  T=Math.floor(Math.min(W/cols, (H-10)/rows));
+  OX=Math.floor((W-T*cols)/2); OY=Math.floor((H-T*rows)/2)-4;
+  grainP=ctx.createPattern(grainC,"repeat");
+}
+
+function bfs(tx,ty){
+  const key=(x,y)=>x+","+y, prev={}; const q=[[S.px,S.py]]; prev[key(S.px,S.py)]=null;
+  while(q.length){
+    const [x,y]=q.shift();
+    if(x===tx&&y===ty){const p=[];let k=key(x,y);while(prev[k]!==null){const [a,b]=k.split(",").map(Number);p.unshift({x:a,y:b});k=prev[k];}return p;}
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx, ny=y+dy, k=key(nx,ny);
+      if(!(k in prev) && walkable(nx,ny)){prev[k]=key(x,y); q.push([nx,ny]);}
+    }
+  }
+  return null;
+}
+function targetFor(tx,ty){
+  const r=roomOf(tx,ty);
+  if(r){ for(const n in DOORS){ if(DOORS[n]===r){const d=doorPos(n); if(d && walkable(d.x,d.y)) return d;} } return null; }
+  if(ty>=OUTSIDE_Y-0 && cell(tx,ty)==="#"){ const d=doorPos(5); if(walkable(d.x,d.y)) return d; return null; }
+  if(walkable(tx,ty)) return {x:tx,y:ty};
+  return null;
+}
+
+/* ===== 畫圖小工具 ===== */
+function R(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
+function RR(x,y,w,h,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fill();}
+function circ(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+function txt(s,x,y,size,c,w){ctx.fillStyle=c;ctx.font=`${w||700} ${Math.round(size)}px ${FF}`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(s,x,y);}
+
+/* ===== 畫面 ===== */
+function draw(now){
+  ctx.clearRect(0,0,W,H);
+  R(0,0,W,H,C.grass);
+  for(let y=0;y<MAP.length;y++)for(let x=0;x<MAP[y].length;x++) tile(x,y);
+  // 牆的正面（往下那一面）
+  for(let y=0;y<MAP.length;y++)for(let x=0;x<MAP[y].length;x++) wallFace(x,y);
+  for(const k in ROOMS) room(k,now);
+  for(let y=0;y<MAP.length;y++)for(let x=0;x<MAP[y].length;x++){const c=MAP[y][x]; if(/[1-4]/.test(c)) door(x,y,Number(c),now);}
+  gate(now);
+  for(const [px,py] of PLANTS) plant(OX+px*T,OY+py*T);
+  outside();
+  // 目標點
+  if(S.target && S.path.length){const X=OX+(S.target.x+.5)*T,Y=OY+(S.target.y+.5)*T; ctx.strokeStyle="rgba(185,80,59,.7)";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(X,Y+T*.28,T*.3,T*.12,0,0,7);ctx.stroke();
+    ctx.fillStyle="rgba(185,80,59,.45)"; S.path.forEach((p,i)=>{if(i<S.path.length-1){ctx.beginPath();ctx.arc(OX+(p.x+.5)*T,OY+(p.y+.5)*T+T*.28,T*.05,0,7);ctx.fill();}});}
+  marker(now);
+  // 你
+  const walking=S.path.length>0 || Math.abs(S.fx-S.px)+Math.abs(S.fy-S.py)>.01;
+  person(OX+(S.fx+.5)*T, OY+(S.fy+.5)*T, {shirt:C.red,hair:C.ink,dir:S.dir,walk:walking?now*12:0,label:"你"});
+  // 顆粒
+  if(grainP){ctx.fillStyle=grainP;ctx.fillRect(0,0,W,H);}
+}
+function tile(x,y){
+  const c=MAP[y][x], X=OX+x*T, Y=OY+y*T;
+  if(c==="#"){ if(y>=OUTSIDE_Y || (y===MAP.length-1)) return; R(X,Y,T+.5,T+.5,C.wall); return; }
+  const rk=roomOf(x,y);
+  if(rk){
+    if(rk==="c"||rk==="m"){R(X,Y,T+.5,T+.5,C.wood); ctx.fillStyle=C.woodLine; for(let i=1;i<4;i++) ctx.fillRect(X,Y+i*T/4,T,1); ctx.fillRect(X+((x*3+y)%4)*T/4,Y,1,T/4); ctx.fillRect(X+((x+y*2)%4)*T/4,Y+T/2,1,T/4);}
+    else {R(X,Y,T+.5,T+.5,C.carpet); ctx.fillStyle=C.carpetDot; for(let i=0;i<3;i++)for(let j=0;j<3;j++) ctx.fillRect(X+T*(.17+i*.33),Y+T*(.17+j*.33),1.5,1.5);}
+    return;
+  }
+  // 走廊
+  if(y===OUTSIDE_Y){R(X,Y,T+.5,T+.5,"#d9cfb9"); ctx.fillStyle="#c9bea6"; ctx.fillRect(X,Y+T/2,T,1); ctx.fillRect(X+T/2,Y,1,T/2); ctx.fillRect(X+T/4,Y+T/2,1,T/2); return;}
+  R(X,Y,T+.5,T+.5,C.paper); ctx.fillStyle=C.grout; ctx.fillRect(X,Y,T,1); ctx.fillRect(X,Y,1,T);
+  if((x+y)%2===0){ctx.fillStyle="rgba(255,255,255,.25)"; ctx.fillRect(X+2,Y+2,T-3,T-3);}
+}
+function isWallB(x,y){return cell(x,y)==="#" && y<OUTSIDE_Y;}
+function wallFace(x,y){
+  if(!isWallB(x,y)) return;
+  const below=cell(x,y+1);
+  if(isWallB(x,y+1) || y+1>=MAP.length) return;
+  const X=OX+x*T, Y=OY+y*T, fh=T*.42;
+  R(X,Y+T-fh,T+.5,fh,C.face); R(X,Y+T-fh,T+.5,2,C.faceHi);
+  ctx.fillStyle="rgba(0,0,0,.12)"; ctx.fillRect(X,Y+T,T+.5,T*.1); // 地上的影子
+  // 外牆窗戶
+  if(y===0 && x>0 && x<8 && x!==4){ R(X+T*.22,Y+T-fh+T*.08,T*.56,fh-T*.16,"#9fc0b5"); R(X+T*.49,Y+T-fh+T*.08,T*.03,fh-T*.16,C.face); }
+}
+// 房間和走廊之間的牆
+function roomWalls(k){
+  const b=BOX[k], X0=OX+b.x0*T, Y0=OY+b.y0*T, w=(b.x1-b.x0+1)*T, h=(b.y1-b.y0+1)*T, th=T*.16;
+  // 上緣接走廊
+  if(cell(b.x0,b.y0-1)!=="#"){R(X0-th/2,Y0-th,w+th,th,C.wall); R(X0-th/2,Y0,w+th,T*.08,"rgba(0,0,0,.1)");}
+  else R(X0,Y0,w,T*.12,"rgba(0,0,0,.12)");
+  if(cell(b.x1+1,b.y0)!=="#") R(X0+w-th/2,Y0-th,th,h,C.wall);
+  if(cell(b.x0-1,b.y0)!=="#") R(X0-th/2,Y0-th,th,h,C.wall);
+  // 下緣：正面牆，門的位置留空
+  const fh=T*.34; const d=doorPos(Object.keys(DOORS).find(n=>DOORS[n]===k));
+  for(let x=b.x0;x<=b.x1;x++){ if(x===d.x) continue; const X=OX+x*T; R(X,Y0+h-fh,T+.5,fh,C.face); R(X,Y0+h-fh,T+.5,2,C.faceHi); R(X,Y0+h,T+.5,T*.08,"rgba(0,0,0,.1)"); }
+}
+function plate(cx,cy,s){
+  ctx.font=`900 ${Math.round(T*.3)}px ${FF}`; const w=ctx.measureText(s).width+T*.36, h=T*.44;
+  RR(cx-w/2+2,cy-h/2+2,w,h,4,"rgba(0,0,0,.18)"); RR(cx-w/2,cy-h/2,w,h,4,C.green); txt(s,cx,cy+1,T*.3,C.cream,900);
+}
+function room(k,now){
+  const b=BOX[k], X=OX+b.x0*T, Y=OY+b.y0*T, w=(b.x1-b.x0+1)*T, h=(b.y1-b.y0+1)*T;
+  roomWalls(k);
+  if(k==="c"){
+    // 黑板，班名用粉筆寫
+    R(X+w*.12,Y+T*.12,w*.76,T*.58,C.sandDk); R(X+w*.12+3,Y+T*.12+3,w*.76-6,T*.58-6,"#2f4a40");
+    txt("你的班",X+w/2,Y+T*.41,T*.3,"#efe8d8",900);
+    R(X+w*.38,Y+T*.98,w*.24,T*.26,C.sandDk); R(X+w*.38,Y+T*.98,w*.24,T*.07,C.sand); // 講桌
+    for(let i=0;i<3;i++)for(let j=0;j<2;j++){
+      const dx=X+w*(.12+i*.29), dy=Y+T*(1.42+j*.62), his=(i===2&&j===1);
+      R(dx-1,dy-1,w*.18+2,T*.22+2,"#8a7452"); R(dx,dy,w*.18,T*.2,"#b39c72"); R(dx,dy,w*.18,T*.14,"#f2e6c9");
+      R(dx+w*.03,dy+T*.26,w*.12,T*.15,his?C.red:"#5f7b6d");
+      if(his && S.act>=4) person(dx+w*.09,dy+T*.12,{shirt:"#e9e2cf",hair:C.ink,dir:"up",sit:true,small:true});
+    }
+  }
+  if(k==="g"){
+    plate(X+w/2,Y+T*.36,"輔導室");
+    // 書櫃
+    R(X+T*.15,Y+T*.75,T*.9,T*.5,C.sandDk); const books=["#b9503b","#647e71","#d9b26a","#365c50","#d98a74","#9fb0a2"];
+    books.forEach((c,i)=>R(X+T*(.2+i*.13),Y+T*.8,T*.1,T*.4,c));
+    // 桌子、電腦、老師
+    R(X+w*.5,Y+T*1.15,w*.42,T*.42,C.sandDk); R(X+w*.5,Y+T*1.15,w*.42,T*.32,C.sand);
+    R(X+w*.58,Y+T*1.02,T*.34,T*.24,C.ink); R(X+w*.58+2,Y+T*1.02+2,T*.34-4,T*.24-6,"#9fc0b5");
+    person(X+w*.71,Y+T*.88,{shirt:"#647e71",hair:"#4a3b2e",dir:"down",sit:true});
+    // 小圓桌兩張椅子
+    circ(X+T*.62,Y+T*1.75,T*.2,C.sand); circ(X+T*.25,Y+T*1.75,T*.11,"#7f978a"); circ(X+T*.99,Y+T*1.75,T*.11,"#7f978a");
+    potted(X+w-T*.32,Y+T*2.3,.8);
+    if(S.act===1) bubble(X+w*.71+T*.3,Y+T*.4,now);
+  }
+  if(k==="m"){
+    plate(X+w/2,Y+T*.36,"會議室");
+    R(X+w*.5,Y+T*.68,T*.6,T*.34,"#e9e4d6"); R(X+w*.5,Y+T*.68,T*.6,T*.05,C.sandDk); // 白板
+    const tx=X+w*.16, ty=Y+T*1.3, tw=w*.68, th=T*.5;
+    for(let i=0;i<4;i++){ circ(tx+tw*(.14+i*.24),ty-T*.13,T*.1,"#7f978a"); circ(tx+tw*(.14+i*.24),ty+th+T*.13,T*.1,"#7f978a"); }
+    R(tx,ty+3,tw,th,C.sandDk); R(tx,ty,tw,th,C.sand);
+    R(tx+tw*.1,ty+th*.22,tw*.14,th*.5,C.cream); R(tx+tw*.45,ty+th*.22,tw*.14,th*.5,C.cream); R(tx+tw*.74,ty+th*.25,tw*.12,th*.45,C.cream);
+    if(S.act===2){ person(tx+tw*.14,ty-T*.2,{shirt:"#647e71",hair:C.ink,dir:"down",sit:true,small:true}); person(tx+tw*.62,ty-T*.2,{shirt:"#d9b26a",hair:"#4a3b2e",dir:"down",sit:true,small:true}); person(tx+tw*.38,ty+th+T*.05,{shirt:"#7a6a8a",hair:C.ink,dir:"up",sit:true,small:true}); }
+  }
+  if(k==="s"){
+    plate(X+w/2,Y+T*.36,"諮商室");
+    // 滿滿的書櫃
+    R(X+T*.12,Y+T*.72,w-T*.24,T*.5,C.sandDk); const bk=["#b9503b","#647e71","#d9b26a","#365c50","#d98a74","#9fb0a2","#7a6a8a","#d9b26a","#b9503b","#647e71","#365c50"];
+    bk.forEach((c,i)=>R(X+T*(.17+i*.24),Y+T*.77,T*.19,T*.4,c));
+    // 兩張單人沙發、小桌、面紙盒
+    RR(X+T*.2,Y+T*1.45,T*.7,T*.6,6,C.red2); RR(X+T*.2,Y+T*1.45,T*.7,T*.18,6,C.red);
+    RR(X+w-T*.9,Y+T*1.45,T*.7,T*.6,6,C.red2); RR(X+w-T*.9,Y+T*1.45,T*.7,T*.18,6,C.red);
+    circ(X+w/2,Y+T*1.8,T*.24,C.sand); R(X+w/2-T*.1,Y+T*1.72,T*.2,T*.12,C.cream);
+    if(S.act===3){ person(X+T*.55,Y+T*1.62,{shirt:"#e9e2cf",hair:C.ink,dir:"down",sit:true}); R(X+T*.42,Y+T*1.78,T*.26,T*.16,"#365c50"); }
+  }
+}
+function door(x,y,n,now){
+  const X=OX+x*T, Y=OY+y*T, open=n<=S.act+1, done=n<=S.act, cur=n===S.act+1;
+  R(X+T*.1,Y+T*.04,T*.8,T*.96,C.wall);
+  if(done){ R(X+T*.18,Y+T*.12,T*.64,T*.88,"#2a3a33"); R(X+T*.18,Y+T*.12,T*.14,T*.88,C.sand); }
+  else {
+    const c=cur?C.red:"#a39b86"; R(X+T*.18,Y+T*.12,T*.64,T*.88,c);
+    ctx.fillStyle="rgba(0,0,0,.12)"; ctx.fillRect(X+T*.26,Y+T*.2,T*.48,T*.3); ctx.fillRect(X+T*.26,Y+T*.58,T*.48,T*.3);
+    circ(X+T*.7,Y+T*.58,T*.05,C.cream);
+    if(cur && !S.busy){ const a=.3+.3*Math.sin(now*4); ctx.fillStyle=`rgba(242,217,168,${a})`; ctx.beginPath(); ctx.ellipse(X+T*.5,Y+T*1.12,T*.5,T*.18,0,0,7); ctx.fill(); }
+  }
+}
+function gate(now){
+  const d=doorPos(5), X=OX+d.x*T, Y=OY+d.y*T, cur=S.act===4, done=S.act>=5;
+  // 門柱
+  for(const px of [X-T*.95,X+T*1.6]){ R(px,Y-T*.25,T*.36,T*1.05,"#8f3e2e"); R(px,Y-T*.25,T*.36,T*.12,C.red); R(px+T*.04,Y+T*.1,T*.28,T*.06,"#7a3427"); R(px+T*.04,Y+T*.4,T*.28,T*.06,"#7a3427"); circ(px+T*.18,Y-T*.36,T*.12,"#f2d9a8"); }
+  // 鐵門
+  ctx.strokeStyle=cur?C.red:"#6d756f"; ctx.lineWidth=Math.max(2,T*.06);
+  const gx0=done?X-T*.55:X-T*.55, gx1=done?X-T*.1:X+T*1.55;
+  ctx.beginPath(); ctx.moveTo(gx0,Y+T*.15); ctx.lineTo(gx1,Y+T*.15); ctx.moveTo(gx0,Y+T*.7); ctx.lineTo(gx1,Y+T*.7);
+  for(let gx=gx0;gx<=gx1;gx+=T*.2){ctx.moveTo(gx,Y+T*.1);ctx.lineTo(gx,Y+T*.75);} ctx.stroke();
+  // 校門口的牌子
+  const sy=OY+(d.y+1)*T+T*.5; R(X+T*.47,sy,T*.06,T*.35,C.sandDk); plate(X+T*.5,sy,"校門口");
+  if(cur && !S.busy){ const a=.3+.3*Math.sin(now*4); ctx.fillStyle=`rgba(242,217,168,${a})`; ctx.beginPath(); ctx.ellipse(X+T*.5,Y+T*.6,T*.6,T*.22,0,0,7); ctx.fill(); }
+  if(S.act===4) person(X-T*.55,Y-T*.6,{shirt:"#7a6a8a",hair:"#4a3b2e",dir:"right"});
+}
+function outside(){
+  const trees=[[.5,12.55,.5],[1.8,12.5,.42],[7.5,12.55,.5],[6.25,12.5,.4],[.6,13.5,.46],[8.3,13.45,.5],[2.6,13.55,.36],[6.05,13.6,.34]];
+  for(let ty=-.55; OY+ty*T>-T; ty-=1.05) for(let tx=.3+((ty*10|0)%2)*.5; tx<9.3; tx+=1.15) trees.push([tx,ty,.5+((tx*7|0)%3)*.06]);
+  for(const [tx,ty,r] of trees){const X=OX+tx*T, Y=OY+ty*T;
+    ctx.fillStyle="rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(X+T*.1,Y+T*r*.9,T*r*.9,T*r*.35,0,0,7); ctx.fill();
+    circ(X,Y,T*r,C.green); circ(X-T*r*.3,Y-T*r*.3,T*r*.55,"#47705f"); circ(X+T*r*.35,Y-T*r*.1,T*r*.4,"#3f6656");}
+  ctx.fillStyle=C.grassDk; for(let i=0;i<26;i++){const gx=OX+((i*137)%9.0)*T, gy=OY+(12+((i*53)%20)/10)*T; if(gx>OX+3*T&&gx<OX+6*T&&gy<OY+13*T) continue; ctx.fillRect(gx,gy,2,5); ctx.fillRect(gx+3,gy+1,2,4);}
+}
+function potted(cx,cy,s){ s=s||1;
+  ctx.fillStyle="rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(cx,cy+T*.2*s,T*.22*s,T*.07*s,0,0,7); ctx.fill();
+  R(cx-T*.16*s,cy,T*.32*s,T*.22*s,"#a5452f"); R(cx-T*.19*s,cy-T*.03*s,T*.38*s,T*.07*s,C.red);
+  circ(cx,cy-T*.2*s,T*.2*s,C.green); circ(cx-T*.14*s,cy-T*.08*s,T*.13*s,"#47705f"); circ(cx+T*.15*s,cy-T*.1*s,T*.13*s,"#47705f"); }
+function plant(X,Y){ potted(X+T*.5,Y+T*.55,1); }
+function bubble(x,y,now){ const yy=y+Math.sin(now*3)*2; RR(x-T*.2,yy-T*.18,T*.4,T*.3,6,C.cream); ctx.fillStyle=C.cream; ctx.beginPath(); ctx.moveTo(x-T*.08,yy+T*.1); ctx.lineTo(x-T*.16,yy+T*.22); ctx.lineTo(x,yy+T*.1); ctx.fill(); txt("…",x,yy-T*.04,T*.26,C.green,900); }
+function marker(now){
+  if(S.busy||S.ended||S.act>=5) return;
+  const d=doorPos(S.act+1); const X=OX+(d.x+.5)*T, Y=OY+d.y*T-T*.25+Math.sin(now*4)*T*.08;
+  ctx.fillStyle="rgba(0,0,0,.18)"; ctx.beginPath(); ctx.arc(X+2,Y+2,T*.2,0,7); ctx.fill();
+  ctx.fillStyle=C.red; ctx.beginPath(); ctx.arc(X,Y,T*.2,Math.PI*.85,Math.PI*2.15); ctx.lineTo(X,Y+T*.36); ctx.closePath(); ctx.fill();
+  circ(X,Y,T*.08,C.cream);
+}
+function person(cx,cy,o){
+  const s=o.small?.8:1, t=T*s, ol=Math.max(1.2,T*.035);
+  const ph=o.walk||0, sw=Math.sin(ph)*t*.06;
+  ctx.lineWidth=ol; ctx.strokeStyle=C.ink;
+  ctx.fillStyle="rgba(38,51,45,.2)"; ctx.beginPath(); ctx.ellipse(cx,cy+t*.36,t*.22,t*.07,0,0,7); ctx.fill();
+  if(!o.sit){ R(cx-t*.12,cy+t*.16+Math.max(0,sw),t*.09,t*.18-Math.max(0,sw),"#3b4a44"); R(cx+t*.03,cy+t*.16+Math.max(0,-sw),t*.09,t*.18-Math.max(0,-sw),"#3b4a44"); }
+  // 身體
+  ctx.fillStyle=o.shirt; ctx.beginPath(); ctx.roundRect?ctx.roundRect(cx-t*.17,cy-t*.04,t*.34,t*.25,t*.08):ctx.rect(cx-t*.17,cy-t*.04,t*.34,t*.25); ctx.fill(); ctx.stroke();
+  // 手
+  R(cx-t*.23,cy+t*.0-sw*.6,t*.07,t*.15,o.shirt); R(cx+t*.16,cy+t*.0+sw*.6,t*.07,t*.15,o.shirt);
+  // 頭
+  const hy=cy-t*.2, hr=t*.19;
+  ctx.fillStyle=C.skin; ctx.beginPath(); ctx.arc(cx,hy,hr,0,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=o.hair; ctx.beginPath();
+  if(o.dir==="up"){ ctx.arc(cx,hy,hr,0,7); }
+  else if(o.dir==="left"){ ctx.arc(cx,hy,hr,-Math.PI*.95,Math.PI*.45); }
+  else if(o.dir==="right"){ ctx.arc(cx,hy,hr,Math.PI*.55,Math.PI*1.95); }
+  else { ctx.arc(cx,hy-t*.02,hr,Math.PI*1.02,Math.PI*1.98); ctx.lineTo(cx+hr,hy-t*.02); }
+  ctx.fill();
+  ctx.fillStyle=C.ink;
+  if(o.dir==="down"||!o.dir){ ctx.fillRect(cx-t*.08,hy+t*.01,t*.04,t*.05); ctx.fillRect(cx+t*.04,hy+t*.01,t*.04,t*.05); }
+  if(o.dir==="left") ctx.fillRect(cx-t*.12,hy+t*.01,t*.04,t*.05);
+  if(o.dir==="right") ctx.fillRect(cx+t*.08,hy+t*.01,t*.04,t*.05);
+  if(o.label){ ctx.font=`900 ${Math.round(T*.24)}px ${FF}`; const w=ctx.measureText(o.label).width+T*.22, ly=hy-hr-T*.24;
+    RR(cx-w/2,ly-T*.14,w,T*.28,T*.14,C.red); ctx.fillStyle=C.red; ctx.beginPath(); ctx.moveTo(cx-T*.06,ly+T*.13); ctx.lineTo(cx,ly+T*.22); ctx.lineTo(cx+T*.06,ly+T*.13); ctx.fill();
+    txt(o.label,cx,ly+1,T*.24,C.cream,900); }
+}
+
+/* ===== 移動 ===== */
+let last=performance.now(), prog=0;
+function loop(ts){
+  const dt=Math.min(.05,(ts-last)/1000); last=ts;
+  if(S.path.length && !S.busy){
+    const n=S.path[0];
+    if(prog===0){ S.dir = n.x>S.px?"right":n.x<S.px?"left":n.y>S.py?"down":"up"; }
+    prog+=dt/.13;
+    S.fx=S.px+(n.x-S.px)*Math.min(1,prog); S.fy=S.py+(n.y-S.py)*Math.min(1,prog);
+    if(prog>=1){ prog=0; S.path.shift(); S.px=n.x; S.py=n.y; S.fx=n.x; S.fy=n.y; if(!S.path.length) arrive(); }
+  }
+  draw(ts/1000); requestAnimationFrame(loop);
+}
+function go(tx,ty){
+  if(S.busy||S.ended) return;
+  const t=targetFor(tx,ty); if(!t){ nudge(); return; }
+  const p=bfs(t.x,t.y); if(p===null){ nudge(); return; }
+  prog=0; S.fx=S.px; S.fy=S.py; S.path=p; S.target=t; if(!p.length) arrive();
+}
+function nudge(){ const h=document.getElementById("hint"); const n=ACTS[S.act]; h.textContent= n? `先去「${n.place}」，紅色標記那裡` : "點地圖走過去"; }
+function arrive(){
+  const c=cell(S.px,S.py);
+  if(/[1-5]/.test(c) && Number(c)===S.act+1){ S.dir="up"; setTimeout(()=>openAct(S.act),180); }
+}
+cv.addEventListener("pointerdown",e=>{
+  const r=cv.getBoundingClientRect();
+  const x=Math.floor((e.clientX-r.left-OX)/T), y=Math.floor((e.clientY-r.top-OY)/T);
+  go(x,y);
+});
+window.addEventListener("keydown",e=>{
+  if(S.busy||S.ended) return;
+  const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if(!d) return; e.preventDefault();
+  const nx=S.px+d[0], ny=S.py+d[1]; if(walkable(nx,ny)){prog=0; S.path=[{x:nx,y:ny}]; S.target=null;}
+  else S.dir=d[0]>0?"right":d[0]<0?"left":d[1]>0?"down":"up";
+});
+
+/* ===== 卷宗頁 ===== */
+const EMB={
+ "你的班":'<svg viewBox="0 0 34 34"><rect x="3" y="5" width="28" height="17" fill="#365c50"/><path d="M8 11h12M8 16h8" stroke="#efe8d8" stroke-width="2"/><rect x="9" y="25" width="16" height="4" fill="#b9503b"/></svg>',
+ "輔導室":'<svg viewBox="0 0 34 34"><circle cx="11" cy="11" r="5" fill="#365c50"/><circle cx="23" cy="11" r="5" fill="#b9503b"/><rect x="5" y="18" width="12" height="11" rx="3" fill="#365c50"/><rect x="17" y="18" width="12" height="11" rx="3" fill="#b9503b"/></svg>',
+ "會議室":'<svg viewBox="0 0 34 34"><rect x="6" y="13" width="22" height="9" fill="#c9b48c"/><g fill="#365c50"><circle cx="10" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><circle cx="24" cy="8" r="3"/><circle cx="10" cy="27" r="3"/><circle cx="24" cy="27" r="3"/></g><circle cx="17" cy="27" r="3" fill="#b9503b"/></svg>',
+ "諮商室":'<svg viewBox="0 0 34 34"><rect x="4" y="12" width="12" height="14" rx="3" fill="#d98a74"/><rect x="4" y="12" width="12" height="4" rx="2" fill="#b9503b"/><rect x="18" y="12" width="12" height="14" rx="3" fill="#d98a74"/><rect x="18" y="12" width="12" height="4" rx="2" fill="#b9503b"/><rect x="14" y="5" width="6" height="5" fill="#365c50"/></svg>',
+ "校門口":'<svg viewBox="0 0 34 34"><rect x="4" y="8" width="5" height="21" fill="#8f3e2e"/><rect x="25" y="8" width="5" height="21" fill="#8f3e2e"/><path d="M9 13h16M9 24h16M12 13v11M16 13v11M20 13v11M24 13v11" stroke="#365c50" stroke-width="2"/><circle cx="6.5" cy="6" r="2.5" fill="#d9b26a"/><circle cx="27.5" cy="6" r="2.5" fill="#d9b26a"/></svg>'
+};
+function paras(a){return (Array.isArray(a)?a:[a]).map(t=>`<p>${esc(t)}</p>`).join("")}
+function headHTML(a){return `<div class="clip"></div><div class="head"><div class="emb">${EMB[a.place]||""}</div><div><span class="kicker">${esc(a.kicker)}</span><span class="place">${esc(a.place)}</span><h2>${esc(a.title)}</h2></div></div>`;}
+function openSheet(html){ sheet.innerHTML=html; sheet.scrollTop=0; sheet.classList.add("open"); scrim.classList.add("on"); S.busy=true; document.getElementById("hint").textContent=""; }
+function closeSheet(){ sheet.classList.remove("open"); scrim.classList.remove("on"); S.busy=false; }
+
+function openAct(i){
+  const a=ACTS[i];
+  let h=headHTML(a)+paras(a.scene);
+  if(a.facts){ h+=`<div class="card"><h3>你手上的資料</h3><ul>${a.facts.map(f=>`<li>${esc(f)}</li>`).join("")}</ul><div class="src">${esc(a.factsSrc)}</div></div>`; }
+  if(a.say){ h+=`<div class="say"><div class="av">${esc(a.say.who.slice(0,1))}</div><div class="bub"><b>${esc(a.say.who)}</b>${esc(a.say.t)}</div></div>`; }
+  h+=`<div class="q">${esc(a.q)}</div>`;
+  h+=a.opts.map((o,j)=>`<button class="opt" data-j="${j}"><span class="k">${o.k}</span><span>${esc(o.t)}</span></button>`).join("");
+  openSheet(h);
+  sheet.querySelectorAll(".opt").forEach(b=>b.onclick=()=>pick(i,Number(b.dataset.j)));
+}
+function pick(i,j){
+  const a=ACTS[i], o=a.opts[j];
+  S.picks[i]=j;
+  let h=headHTML(a);
+  h+=`<div class="mine"><span class="chip">你選了 ${o.k}</span>${o.tag?`<span class="t">${esc(o.tag)}</span>`:""}</div><p>${esc(o.r)}</p>`;
+  const others=a.opts.filter((_,k)=>k!==j);
+  h+=`<details><summary>看看其他選項會怎樣</summary>${others.map(x=>`<div class="alt"><b>${x.k}</b>　${esc(x.r)}</div>`).join("")}</details>`;
+  if(a.caseTxt){ h+=`<div class="card case"><h3>這個案例實際的做法</h3>${paras(a.caseTxt)}<div class="src">${esc(a.caseSrc)}</div></div>`; }
+  if(a.book){ h+=`<div class="card"><h3>${esc(a.link)}</h3>${paras(a.book)}<div class="src">${esc(a.bookSrc)}</div></div>`; }
+  if(a.note){ h+=`<small class="note">${esc(a.note)}</small>`; }
+  h+=`<button class="btn" id="next">${i<ACTS.length-1?"繼續走　→":"打開你的卷宗　→"}</button>`;
+  openSheet(h);
+  document.getElementById("next").onclick=()=>{
+    S.act=i+1; renderProg(); closeSheet();
+    if(S.act>=ACTS.length){ setTimeout(ending,250); return; }
+    document.getElementById("goal").textContent="下一站："+ACTS[S.act].place;
+    document.getElementById("hint").textContent="點紅色標記，走到下一站";
+  };
+}
+function ending(){
+  S.ended=true;
+  let h=`<div class="clip"></div><span class="stamp">保密</span><span class="kicker">你的卷宗</span><h2 style="margin:4px 0 14px">你做的五個決定</h2>`;
+  h+=ACTS.map((a,i)=>{const o=a.opts[S.picks[i]]; return `<div class="file"><div class="k">${o.k}</div><div><div class="n">${esc(a.kicker)}　${esc(a.title)}</div><div class="t">${esc(o.t)}</div></div></div>`;}).join("");
+  h+=`<p style="margin-top:14px">這份卷宗沒有分數。課本的案例只是其中一種走法，你的選擇也可能是合理的做法。</p>`;
+  h+=`<div class="card case"><h3>最後一個問題</h3><p>如果他被編進你的班，你第一個會找誰？</p></div>`;
+  h+=`<button class="btn g" id="again">再玩一次</button>`;
+  h+=`<small class="note">資料來源：《輔導原理與實務》第十五章〈諮詢與個案輔導實務〉，課本 p.437–461；案例：池旭臺等（2011），課本 p.458–461。第一幕和第三幕是我們依課本設計的情境。第五幕的遊戲障礙判準是課本外的補充（WHO ICD-11）。這個遊戲不收集任何資料。</small>`;
+  openSheet(h);
+  document.getElementById("again").onclick=()=>{ Object.assign(S,{act:0,picks:[],px:START.x,py:START.y,fx:START.x,fy:START.y,dir:"up",path:[],ended:false,target:null}); renderProg(); closeSheet(); document.getElementById("goal").textContent="下一站："+ACTS[0].place; };
+  document.getElementById("goal").textContent="走完了";
+}
+function renderProg(){
+  document.getElementById("prog").innerHTML=ACTS.map((_,i)=>`<i class="${i<S.act?"done":i===S.act?"now":""}">${i<S.act?"✓":i+1}</i>`).join("");
+}
+
+document.getElementById("start").onclick=()=>{
+  document.getElementById("cover").style.display="none"; document.body.classList.remove("oncover");
+  document.getElementById("goal").textContent="下一站："+ACTS[0].place;
+  document.getElementById("hint").textContent="點地圖走過去，紅色標記是下一站";
+};
+window.addEventListener("resize",resize);
+resize(); renderProg(); requestAnimationFrame(loop);
+window.__game={S,ACTS,go,walkable,bfs,doorPos,openAct,pick};
+</script>
+</body>
+</html>
